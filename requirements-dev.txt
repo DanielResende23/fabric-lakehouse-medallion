@@ -1,0 +1,6 @@
+# Verificações do CI (.github/workflows/ci.yml). Nada disso roda no Fabric.
+duckdb==2.0.1
+pandas==3.1.2
+pytest==9.2.0
+ruff==0.17.6
+sqlglot==30.39.0

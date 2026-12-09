@@ -13,3 +13,9 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Verificações locais (CI)
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

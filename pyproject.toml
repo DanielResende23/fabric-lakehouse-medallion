@@ -1,0 +1,16 @@
+# Configuração das verificações locais e do CI (.github/workflows/ci.yml). Não é um pacote instalável.
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+extend-exclude = ["fabric/*.Notebook"]  # notebooks do Fabric passam pelo ci/lint_notebooks.py (trata o %run)
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "B", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["notebook_rules"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

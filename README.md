@@ -1,10 +1,14 @@
 # Lakehouse Medallion no Microsoft Fabric: perdas no e-commerce
 
+[![ci](https://github.com/DanielResende23/fabric-lakehouse-medallion/actions/workflows/ci.yml/badge.svg)](https://github.com/DanielResende23/fabric-lakehouse-medallion/actions/workflows/ci.yml)
+
 🇧🇷 Português · [🇺🇸 English](README.en.md)
 
 Projeto de ponta a ponta no **Microsoft Fabric**: ingestão de dados públicos de e-commerce em **Bronze**, limpeza e qualidade em **Silver**, **star schema** em **Gold** com notebooks PySpark, e um **modelo semântico Direct Lake** versionado em **PBIP/TMDL**, preparado para o **Copilot**. Tudo versionado no Git: o workspace DEV sincroniza pela **Git integration** do Fabric, e o notebook `scripts/nb_fw_deploy_from_github.ipynb` publica a pasta `/fabric` num workspace pela API REST. Um **deployment pipeline** DEV → TST → PRD está planejado, ainda não criado.
 
 A pergunta de negócio: quanto um marketplace perde com pedidos cancelados, itens indisponíveis e entregas atrasadas.
+
+Projeto irmão: [databricks-delta-unity-catalog](https://github.com/DanielResende23/databricks-delta-unity-catalog), a mesma arquitetura medallion em outra plataforma (Databricks, Delta Lake, Unity Catalog, Lakeflow) e com outro dataset (corridas de táxi de Nova York).
 
 ---
 
@@ -141,6 +145,7 @@ Registradas como ADRs em [`docs/decisions`](docs/decisions):
 - Calendário marcado como tabela de datas, sem Auto date/time, `discourageImplicitMeasures` ligado.
 - Medidas em display folders (`01 Base`, `02 Tempo`, `04 Percentuais`), variantes AA, MA, Δ% e YTD dos KPIs principais, `DIVIDE`, `KEEPFILTERS` e `USERELATIONSHIP` explícitos.
 - Kit do Copilot em [`docs/copilot`](docs/copilot): AI instructions com glossário, verified answers e [15 perguntas de teste](docs/copilot/test-questions.md).
+- O TMDL do Git traz **GUIDs zerados** (placeholder) na expressão `OneLake_Gold`: são IDs de exemplo, não de um workspace real. O modelo só lê dados depois que o último passo do pipeline (`nb_gold_refresh_semantic_model`) o reaponta para o `lh_gold` do workspace em que está.
 
 ## Qualidade de dados
 
@@ -149,6 +154,12 @@ Regras declaradas no código (`DqRule`), resultado em `lh_silver.framework.dq_re
 ## CI/CD
 
 Workspace DEV conectado a este repositório (pasta `/fabric`) pela **Git integration**. Como alternativa, `scripts/nb_fw_deploy_from_github.ipynb` publica os itens da pasta `/fabric` num workspace pela API REST do Fabric. O deployment pipeline DEV → TST → PRD ainda não foi criado: o desenho planejado (sem regras de deployment, graças ao rebind por notebook) e o checklist de promoção estão em [`docs/cicd.md`](docs/cicd.md).
+
+**CI de qualidade** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sem capacidade Fabric, em push na `main` e em pull requests:
+
+- JSON válido em todos os itens (PBIR, `.platform`, pipeline, notebooks); TMDL com verificação estrutural (indentação, declarações, nomes únicos, `sortByColumn`, relacionamentos e referências `Tabela[Campo]` do DAX); todo campo usado pelo relatório existe no modelo ([`ci/check_fabric_items.py`](ci/check_fabric_items.py)). Não há parser oficial de TMDL fora do .NET, então a verificação é um script próprio.
+- `ruff` nos notebooks PySpark, tratando o `%run nb_fw_utils` ([`ci/lint_notebooks.py`](ci/lint_notebooks.py)).
+- `pytest` ([`tests/`](tests)): as regras `DqRule` são lidas do próprio notebook Silver e avaliadas (DuckDB) numa amostra mínima no formato do Olist, e a reconciliação Gold x Silver é reproduzida em pandas. Os testes cobrem a lógica das regras, não a execução no Fabric.
 
 ## Estrutura do repositório
 
@@ -165,25 +176,20 @@ fabric/                                   # pasta conectada à Git integration d
 ├── Olist Vendas e Perdas.SemanticModel/  # TMDL, Direct Lake on OneLake
 ├── Olist Vendas e Perdas.Report/         # PBIR, thin report
 └── Olist Vendas e Perdas.pbip
+scripts/
+└── nb_fw_deploy_from_github.ipynb        # publica a pasta /fabric num workspace pela API REST
+ci/                                       # validação estática dos itens do Fabric e lint dos notebooks
+tests/                                    # pytest: regras de DQ e reconciliação Gold
 docs/
 ├── decisions/  copilot/  img/
 ├── cicd.md
 └── data-quality.md
 ```
 
-## Como reproduzir
+### `scripts/`
 
-**Pré-requisitos:** capacidade Fabric (trial ou F-SKU), conta GitHub, Power BI Desktop (opcional, para abrir o PBIP).
+[`scripts/nb_fw_deploy_from_github.ipynb`](scripts/nb_fw_deploy_from_github.ipynb) é um notebook do Fabric que publica os itens da pasta `/fabric` num workspace pela API REST do Fabric, como alternativa à Git integration (tenants sem sincronização com o GitHub). É idempotente (cria o que falta e atualiza a definição do que já existe) e roda em duas etapas: `stage = "base"` (lakehouses com schemas, notebooks e pipeline) e `stage = "model"` (modelo semântico Direct Lake e relatório), trocando os GUIDs zerados do TMDL pelo workspace e pelo `lh_gold` de destino.
 
-1. **Fork** deste repositório.
-2. Crie o workspace `Olist - Medallion [DEV]` na capacidade Fabric e habilite *Users can create Fabric items*.
-3. **Git integration**: *Workspace settings → Git integration → GitHub*, aponte para o seu fork, branch `main`, pasta `/fabric`, e faça *Connect and sync*. Os lakehouses, notebooks, pipeline, modelo e relatório são criados.
-4. **Dados**: baixe o ZIP do [dataset no Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), extraia e envie os 9 CSVs para `lh_bronze` → *Files* → `landing/olist/`.
-   Alternativa: parâmetros `download_from_kaggle = True` e `key_vault_url` no `nb_bronze_ingest_olist`, com os segredos `kaggle-username` e `kaggle-key` no Key Vault.
-5. Abra o **`pl_daily_load_olist`**, confirme que cada atividade aponta para o notebook do workspace e clique em **Run**. Duração típica: poucos minutos numa capacidade trial.
-6. Abra o relatório **Olist Vendas e Perdas**. Para editar localmente: Power BI Desktop → abrir `fabric/Olist Vendas e Perdas.pbip` (o modelo Direct Lake é editado conectado ao serviço). O TMDL do Git traz GUIDs zerados na expressão `OneLake_Gold`: o modelo só lê dados depois que o último passo do pipeline o reaponta para o `lh_gold` do workspace.
-7. Opcional: aplique o kit do Copilot (`docs/copilot/ai-instructions.md`) e rode as perguntas de teste.
-8. Para TST/PRD, siga [`docs/cicd.md`](docs/cicd.md).
 
 ## Screenshots
 
@@ -211,7 +217,7 @@ Primeira execução completa em uma capacidade Fabric trial (workspace conectado
 
 ## Stack
 
-Microsoft Fabric (Lakehouse, Data Pipeline, Notebooks PySpark/Delta Lake, Direct Lake, Git integration, API REST do Fabric) · Power BI (PBIP, TMDL, PBIR, DAX) · Semantic Link · Copilot · GitHub.
+Microsoft Fabric (Lakehouse, Data Pipeline, Notebooks PySpark/Delta Lake, Direct Lake, Git integration, API REST do Fabric) · Power BI (PBIP, TMDL, PBIR, DAX) · Semantic Link · Copilot · GitHub Actions (ruff, pytest, DuckDB).
 
 ## Licença e dados
 

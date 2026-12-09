@@ -38,7 +38,6 @@ batch_id = ""
 # CELL ********************
 
 import time
-from datetime import datetime, timezone
 
 import notebookutils
 import sempy.fabric as fabric

@@ -1,0 +1,34 @@
+# CI sem capacidade Fabric: valida os arquivos do repositório e a lógica das regras, não executa nada no serviço.
+# - JSON (PBIR, .platform, pipeline, notebooks) válido; TMDL com estrutura e referências consistentes;
+#   todo campo usado pelo relatório existe no modelo semântico (ci/check_fabric_items.py)
+# - ruff nos notebooks PySpark (ci/lint_notebooks.py trata o %run) e no restante do Python
+# - pytest: regras de qualidade (DqRule) e reconciliação Gold numa amostra mínima, com DuckDB e pandas
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Instalar dependências
+        run: |
+          uv venv --python 3.12
+          uv pip install -r requirements-dev.txt
+      - name: Itens do Fabric (JSON, TMDL, PBIR -> modelo)
+        run: .venv/bin/python ci/check_fabric_items.py
+      - name: ruff nos notebooks do Fabric
+        run: .venv/bin/python ci/lint_notebooks.py
+      - name: ruff no restante (ci, tests, scripts)
+        run: .venv/bin/python -m ruff check .
+      - name: pytest
+        run: .venv/bin/python -m pytest -q
