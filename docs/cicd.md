@@ -1,5 +1,7 @@
 # CI/CD: Git integration e deployment pipelines
 
+> **Status:** a Git integration do workspace DEV está em uso; o deployment pipeline DEV → TST → PRD descrito abaixo é o desenho planejado e ainda não foi criado.
+
 ## Visão geral
 
 ```mermaid

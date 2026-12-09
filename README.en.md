@@ -2,7 +2,7 @@
 
 [🇧🇷 Português](README.md) · 🇺🇸 English
 
-End-to-end **Microsoft Fabric** project: public e-commerce data ingested into **Bronze**, cleaned and quality-checked in **Silver**, modeled as a **star schema** in **Gold** with PySpark notebooks, and served by a **Direct Lake semantic model** versioned as **PBIP/TMDL** and prepared for **Copilot**. Everything lives in Git and is promoted through **deployment pipelines** (DEV → TST → PRD).
+End-to-end **Microsoft Fabric** project: public e-commerce data ingested into **Bronze**, cleaned and quality-checked in **Silver**, modeled as a **star schema** in **Gold** with PySpark notebooks, and served by a **Direct Lake semantic model** versioned as **PBIP/TMDL** and prepared for **Copilot**. Everything lives in Git: the DEV workspace syncs through Fabric **Git integration**, and the `scripts/nb_fw_deploy_from_github.ipynb` notebook publishes the `/fabric` folder to a workspace through the REST API. A DEV → TST → PRD **deployment pipeline** is planned but not created yet.
 
 The semantic layer is in Brazilian Portuguese (the business audience) with an **en-US translation** for tables and measures; the technical layers (lakehouses, tables, columns, notebooks) are in English.
 
@@ -46,7 +46,7 @@ flowchart LR
 | Bronze | `lh_bronze.olist` | 9 tables, all columns as string, `dp_` lineage columns | Append per batch, partitioned by ingestion date, idempotent `replaceWhere` |
 | Silver | `lh_silver.commercial` | 8 clean, typed entities (`sales_order`, `customer`, ...) | `MERGE` on natural key with `dp_row_hash` change detection |
 | Gold | `lh_gold.commercial`, `lh_gold.shared` | 6 dimensions, 3 facts | Overwrite, only after integrity and reconciliation tests pass |
-| Semantic | `Olist Vendas e Perdas` | Direct Lake on OneLake, ~45 DAX measures | Framing at the end of the pipeline |
+| Semantic | `Olist Vendas e Perdas` | Direct Lake on OneLake, 39 DAX measures | Framing at the end of the pipeline |
 
 ## Modeling decisions
 
@@ -71,7 +71,7 @@ Rules are declared in code (`DqRule` with `error` / `warn` severity), results go
 
 ## CI/CD
 
-The DEV workspace is connected to this repository (folder `/fabric`) through **Fabric Git integration**; TST and PRD receive content only through a **deployment pipeline**. See [`docs/cicd.md`](docs/cicd.md).
+The DEV workspace is connected to this repository (folder `/fabric`) through **Fabric Git integration**. Alternatively, `scripts/nb_fw_deploy_from_github.ipynb` publishes the `/fabric` items to a workspace through the Fabric REST API. The DEV → TST → PRD deployment pipeline has not been created yet; the planned design and promotion checklist are in [`docs/cicd.md`](docs/cicd.md).
 
 ## How to reproduce
 

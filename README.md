@@ -2,9 +2,9 @@
 
 🇧🇷 Português · [🇺🇸 English](README.en.md)
 
-Projeto de ponta a ponta no **Microsoft Fabric**: ingestão de dados públicos de e-commerce em **Bronze**, limpeza e qualidade em **Silver**, **star schema** em **Gold** com notebooks PySpark, e um **modelo semântico Direct Lake** versionado em **PBIP/TMDL**, preparado para o **Copilot**. Tudo versionado no Git e promovido por **deployment pipelines** (DEV → TST → PRD).
+Projeto de ponta a ponta no **Microsoft Fabric**: ingestão de dados públicos de e-commerce em **Bronze**, limpeza e qualidade em **Silver**, **star schema** em **Gold** com notebooks PySpark, e um **modelo semântico Direct Lake** versionado em **PBIP/TMDL**, preparado para o **Copilot**. Tudo versionado no Git: o workspace DEV sincroniza pela **Git integration** do Fabric, e o notebook `scripts/nb_fw_deploy_from_github.ipynb` publica a pasta `/fabric` num workspace pela API REST. Um **deployment pipeline** DEV → TST → PRD está planejado, ainda não criado.
 
-Faz parte da série *Além do Dashboard*, sobre perdas no varejo: aqui, quanto um marketplace perde com pedidos cancelados, itens indisponíveis e entregas atrasadas.
+A pergunta de negócio: quanto um marketplace perde com pedidos cancelados, itens indisponíveis e entregas atrasadas.
 
 ---
 
@@ -68,7 +68,7 @@ flowchart LR
 | Bronze | `lh_bronze.olist` | 9 tabelas, colunas como texto, metadados `dp_` | Append por lote, partição por data de ingestão, `replaceWhere` idempotente |
 | Silver | `lh_silver.commercial` | 8 entidades limpas e tipadas (`sales_order`, `customer`, ...) | `MERGE` por chave natural com `dp_row_hash` |
 | Gold | `lh_gold.commercial`, `lh_gold.shared` | 6 dimensões e 3 fatos | Overwrite após testes de integridade e reconciliação |
-| Semântica | `Olist Vendas e Perdas` | Direct Lake on OneLake, ~45 medidas DAX | Framing no fim do pipeline |
+| Semântica | `Olist Vendas e Perdas` | Direct Lake on OneLake, 39 medidas DAX | Framing no fim do pipeline |
 
 ## Modelo dimensional (Gold)
 
@@ -148,7 +148,7 @@ Regras declaradas no código (`DqRule`), resultado em `lh_silver.framework.dq_re
 
 ## CI/CD
 
-Workspace DEV conectado a este repositório (pasta `/fabric`) pela **Git integration**; TST e PRD recebem conteúdo só por **deployment pipeline**, sem regras de deployment graças ao rebind por notebook. Passo a passo e checklist de promoção em [`docs/cicd.md`](docs/cicd.md).
+Workspace DEV conectado a este repositório (pasta `/fabric`) pela **Git integration**. Como alternativa, `scripts/nb_fw_deploy_from_github.ipynb` publica os itens da pasta `/fabric` num workspace pela API REST do Fabric. O deployment pipeline DEV → TST → PRD ainda não foi criado: o desenho planejado (sem regras de deployment, graças ao rebind por notebook) e o checklist de promoção estão em [`docs/cicd.md`](docs/cicd.md).
 
 ## Estrutura do repositório
 
@@ -181,7 +181,7 @@ docs/
 4. **Dados**: baixe o ZIP do [dataset no Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), extraia e envie os 9 CSVs para `lh_bronze` → *Files* → `landing/olist/`.
    Alternativa: parâmetros `download_from_kaggle = True` e `key_vault_url` no `nb_bronze_ingest_olist`, com os segredos `kaggle-username` e `kaggle-key` no Key Vault.
 5. Abra o **`pl_daily_load_olist`**, confirme que cada atividade aponta para o notebook do workspace e clique em **Run**. Duração típica: poucos minutos numa capacidade trial.
-6. Abra o relatório **Olist Vendas e Perdas**. Para editar localmente: Power BI Desktop → abrir `fabric/Olist Vendas e Perdas.pbip` (o modelo Direct Lake é editado conectado ao serviço). O TMDL do Git traz IDs de exemplo na expressão `OneLake_Gold`: o modelo só lê dados depois que o último passo do pipeline o reaponta para o `lh_gold` do workspace.
+6. Abra o relatório **Olist Vendas e Perdas**. Para editar localmente: Power BI Desktop → abrir `fabric/Olist Vendas e Perdas.pbip` (o modelo Direct Lake é editado conectado ao serviço). O TMDL do Git traz GUIDs zerados na expressão `OneLake_Gold`: o modelo só lê dados depois que o último passo do pipeline o reaponta para o `lh_gold` do workspace.
 7. Opcional: aplique o kit do Copilot (`docs/copilot/ai-instructions.md`) e rode as perguntas de teste.
 8. Para TST/PRD, siga [`docs/cicd.md`](docs/cicd.md).
 
@@ -211,7 +211,7 @@ Primeira execução completa em uma capacidade Fabric trial (workspace conectado
 
 ## Stack
 
-Microsoft Fabric (Lakehouse, Data Pipeline, Notebooks PySpark/Delta Lake, Direct Lake, Deployment pipelines, Git integration) · Power BI (PBIP, TMDL, PBIR, DAX) · Semantic Link · Copilot · GitHub.
+Microsoft Fabric (Lakehouse, Data Pipeline, Notebooks PySpark/Delta Lake, Direct Lake, Git integration, API REST do Fabric) · Power BI (PBIP, TMDL, PBIR, DAX) · Semantic Link · Copilot · GitHub.
 
 ## Licença e dados
 
